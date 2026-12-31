@@ -9,6 +9,7 @@ import com.daniel.jsoneditor.model.WritableModel;
 import com.daniel.jsoneditor.model.changes.ChangeType;
 import com.daniel.jsoneditor.model.changes.ModelChange;
 import com.daniel.jsoneditor.model.commands.Command;
+import com.daniel.jsoneditor.model.json.schema.paths.PathHelper;
 import com.daniel.jsoneditor.model.statemachine.impl.Event;
 import com.daniel.jsoneditor.model.statemachine.impl.EventEnum;
 import com.daniel.jsoneditor.model.validation.ModelValidationException;
@@ -140,7 +141,7 @@ public class CommandManagerImpl implements CommandManager
                 switch (change.getType())
                 {
                     case ADD:
-                        model.insertNode(change.getPath(), change.getNewValue());
+                        applyAdd(change);
                         break;
                     case REPLACE:
                         model.setNode(change.getPath(), change.getNewValue());
@@ -165,6 +166,26 @@ public class CommandManagerImpl implements CommandManager
         }
     }
     
+    private void applyAdd(ModelChange c)
+    {
+        final String parentPath = PathHelper.getParentPath(c.getPath());
+        final JsonNode parent = model.getNodeForPath(parentPath).getNode();
+        if (parent != null && parent.isArray())
+        {
+            final String lastPathSegment = PathHelper.getLastPathSegment(c.getPath());
+            if (lastPathSegment.matches("\\d+"))
+            {
+                final int index = Integer.parseInt(lastPathSegment);
+                if (index < parent.size())
+                {
+                    ((ArrayNode) parent).insert(index, c.getNewValue());
+                    return;
+                }
+            }
+        }
+        model.setNode(c.getPath(), c.getNewValue());
+    }
+
     private void applyMove(ModelChange c)
     {
         // path points to parent array

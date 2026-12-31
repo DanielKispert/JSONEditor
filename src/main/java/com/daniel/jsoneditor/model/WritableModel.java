@@ -61,9 +61,4 @@ public interface WritableModel extends ReadableModel
      * sets a path to a node, replacing everything that was there before
      */
     void setNode(String path, JsonNode content);
-    
-    /**
-     * Inserts a node into an array at the index given by the path, shifting later elements; falls back to setNode for non-array parents.
-     */
-    void insertNode(String path, JsonNode content);
 }
