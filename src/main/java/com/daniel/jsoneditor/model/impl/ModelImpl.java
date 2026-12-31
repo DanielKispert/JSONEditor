@@ -662,11 +662,9 @@ public class ModelImpl implements ReadableModel, WritableModelInternal
             return;
         }
 
-        // dirty hack: remove the last item first to avoid removing unintended items
-        // this will break once we add sorting
-        for (int i = paths.size() - 1; i >= 0; i--)
+        for (final String path : paths)
         {
-            removeOrSetNode(paths.get(i), null);
+            removeOrSetNode(path, null);
         }
     }
 
@@ -748,17 +746,18 @@ public class ModelImpl implements ReadableModel, WritableModelInternal
     public void insertNode(String path, JsonNode content)
     {
         final String parentPath = PathHelper.getParentPath(path);
-        final int index = Integer.parseInt(PathHelper.getLastPathSegment(path));
         final JsonNodeWithPath parent = getNodeForPath(parentPath);
         if (content != null && parent != null && parent.isArray())
         {
-            validateAgainstSubschema(path, content);
-            ((ArrayNode) parent.getNode()).insert(index, content);
+            final int index = Integer.parseInt(PathHelper.getLastPathSegment(path));
+            if (index <= parent.getNode().size())
+            {
+                validateAgainstSubschema(path, content);
+                ((ArrayNode) parent.getNode()).insert(index, content);
+                return;
+            }
         }
-        else
-        {
-            setNode(path, content);
-        }
+        setNode(path, content);
     }
 
     @Override

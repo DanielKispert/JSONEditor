@@ -108,7 +108,15 @@ public class CommandManagerTest
         assertEquals(3, arr.size());
         assertEquals(List.of("first", "middle", "last"), ids(arr));
 
-        mgr.executeCommand(factory.removeNodesCommand(List.of("/arr/0", "/arr/1")));
+        final ArrayNode replay = arr.deepCopy();
+        final List<ModelChange> multiRemoval = mgr.executeCommand(
+                factory.removeNodesCommand(List.of("/arr/0", "/arr/1")));
+        for (final ModelChange change : multiRemoval)
+        {
+            replay.remove(Integer.parseInt(change.getPath().substring(change.getPath().lastIndexOf('/') + 1)));
+        }
+        assertEquals(arr, replay);
+
         mgr.undo();
         assertEquals(3, arr.size());
         assertEquals(List.of("first", "middle", "last"), ids(arr));

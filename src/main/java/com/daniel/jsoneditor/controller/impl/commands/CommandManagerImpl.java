@@ -2,14 +2,12 @@ package com.daniel.jsoneditor.controller.impl.commands;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.Deque;
 import java.util.List;
 
 import com.daniel.jsoneditor.model.WritableModel;
 import com.daniel.jsoneditor.model.changes.ChangeType;
 import com.daniel.jsoneditor.model.changes.ModelChange;
-import com.daniel.jsoneditor.model.json.JsonNodeWithPath;
 import com.daniel.jsoneditor.model.commands.Command;
 import com.daniel.jsoneditor.model.statemachine.impl.Event;
 import com.daniel.jsoneditor.model.statemachine.impl.EventEnum;
@@ -135,45 +133,26 @@ public class CommandManagerImpl implements CommandManager
     
     private void apply(List<ModelChange> changes)
     {
-        for (int i = 0; i < changes.size(); i++)
+        for (final ModelChange change : changes)
         {
-            final ModelChange c = changes.get(i);
             try
             {
-                if (c.getType() == ChangeType.REMOVE)
-                {
-                    final List<String> paths = new ArrayList<>();
-                    while (i < changes.size() && changes.get(i).getType() == ChangeType.REMOVE)
-                    {
-                        paths.add(changes.get(i++).getPath());
-                    }
-                    i--;
-                    model.removeNodes(paths);
-                    continue;
-                }
-                switch (c.getType())
+                switch (change.getType())
                 {
                     case ADD:
-                        if (c.isInsert())
-                        {
-                            model.insertNode(c.getPath(), c.getNewValue());
-                        }
-                        else
-                        {
-                            model.setNode(c.getPath(), c.getNewValue());
-                        }
+                        model.insertNode(change.getPath(), change.getNewValue());
                         break;
                     case REPLACE:
-                        model.setNode(c.getPath(), c.getNewValue());
+                        model.setNode(change.getPath(), change.getNewValue());
                         break;
                     case REMOVE:
-                        model.removeNodes(List.of(c.getPath()));
+                        model.removeNodes(List.of(change.getPath()));
                         break;
                     case MOVE:
-                        applyMove(c);
+                        applyMove(change);
                         break;
                     case SORT:
-                        applySort(c);
+                        applySort(change);
                         break;
                 }
             }
@@ -181,7 +160,7 @@ public class CommandManagerImpl implements CommandManager
             {
                 // Undo/redo restores a previously valid state — validation should never block this.
                 // If it does, the model state is inconsistent. Log and continue to avoid data loss.
-                logger.error("Unexpected validation error during undo/redo at {}: {}", c.getPath(), e.getMessage());
+                logger.error("Unexpected validation error during undo/redo at {}: {}", change.getPath(), e.getMessage());
             }
         }
     }
@@ -235,14 +214,7 @@ public class CommandManagerImpl implements CommandManager
                     out.add(ModelChange.remove(c.getPath(), c.getNewValue()));
                     break;
                 case REMOVE:
-                    if (isArrayElementPath(c.getPath()))
-                    {
-                        out.add(ModelChange.insert(c.getPath(), c.getOldValue()));
-                    }
-                    else
-                    {
-                        out.add(ModelChange.add(c.getPath(), c.getOldValue()));
-                    }
+                    out.add(ModelChange.add(c.getPath(), c.getOldValue()));
                     break;
                 case REPLACE:
                     out.add(ModelChange.replace(c.getPath(), c.getNewValue(), c.getOldValue()));
@@ -255,49 +227,7 @@ public class CommandManagerImpl implements CommandManager
                     break;
             }
         }
-        final List<ModelChange> inserts = out.stream().filter(ModelChange::isInsert).sorted(
-                Comparator.comparing(ModelChange::getPath, this::compareArrayPaths)).toList();
-        int insertIndex = 0;
-        for (int i = 0; i < out.size(); i++)
-        {
-            if (out.get(i).isInsert())
-            {
-                out.set(i, inserts.get(insertIndex++));
-            }
-        }
         return out;
-    }
-    
-    private int compareArrayPaths(String first, String second)
-    {
-        final String firstParent = first.substring(0, first.lastIndexOf('/'));
-        final String secondParent = second.substring(0, second.lastIndexOf('/'));
-        final int parentComparison = firstParent.compareTo(secondParent);
-        if (parentComparison != 0)
-        {
-            return parentComparison;
-        }
-        return Integer.compare(Integer.parseInt(first.substring(first.lastIndexOf('/') + 1)),
-                Integer.parseInt(second.substring(second.lastIndexOf('/') + 1)));
-    }
-    
-    private boolean isArrayElementPath(String path)
-    {
-        final int separator = path.lastIndexOf('/');
-        if (separator < 0 || separator == path.length() - 1)
-        {
-            return false;
-        }
-        try
-        {
-            Integer.parseInt(path.substring(separator + 1));
-            final JsonNodeWithPath parent = model.getNodeForPath(path.substring(0, separator));
-            return parent != null && parent.isArray();
-        }
-        catch (NumberFormatException e)
-        {
-            return false;
-        }
     }
     
     private List<ModelChange> safeList(List<ModelChange> list)

@@ -54,6 +54,7 @@ public interface WritableModel extends ReadableModel
      */
     void duplicateNodeAndLink(String referencePath, String pathToItemToDuplicate);
 
+    /** Removes paths in the supplied order. */
     void removeNodes(List<String> paths);
 
     /**

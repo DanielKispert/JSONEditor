@@ -17,6 +17,7 @@ import com.networknt.schema.SpecVersion;
 import org.junit.jupiter.api.Test;
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -85,6 +86,16 @@ public class ModelImplTest
         }
     }
     
+    private List<String> arrayNames(final ArrayNode array)
+    {
+        final List<String> names = new ArrayList<>();
+        for (final JsonNode node : array)
+        {
+            names.add(node.get("name").asText());
+        }
+        return names;
+    }
+
     private void assertSingle(List<ModelChange> changes, ChangeType type, String path)
     {
         assertEquals(1, changes.size());
@@ -158,13 +169,23 @@ public class ModelImplTest
         final ObjectNode first = MAPPER.createObjectNode();
         first.put("name", "Orig");
         mgr.executeCommand(new SetNodeCommand(model, "/arr/0", first));
+        final ObjectNode tail = MAPPER.createObjectNode();
+        tail.put("name", "Tail");
+        mgr.executeCommand(new SetNodeCommand(model, "/arr/1", tail));
         final int before = model.getNodeForPath("/arr").getNode().size();
         final List<ModelChange> dup = mgr.executeCommand(new DuplicateArrayItemCommand(model, "/arr/0"));
         assertSingle(dup, ChangeType.ADD, "/arr/1");
-        final JsonNode arr = model.getNodeForPath("/arr").getNode();
+        final ArrayNode arr = (ArrayNode) model.getNodeForPath("/arr").getNode();
         assertEquals(before + 1, arr.size());
-        assertEquals("Orig", arr.get(0).get("name").asText());
-        assertEquals("Orig", arr.get(1).get("name").asText());
+        assertEquals(List.of("Orig", "Orig", "Tail"), arrayNames(arr));
+
+        mgr.undo();
+        assertEquals(2, arr.size());
+        assertEquals(List.of("Orig", "Tail"), arrayNames(arr));
+
+        mgr.redo();
+        assertEquals(3, arr.size());
+        assertEquals(List.of("Orig", "Orig", "Tail"), arrayNames(arr));
     }
     
     /**

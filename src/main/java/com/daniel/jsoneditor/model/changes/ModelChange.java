@@ -21,10 +21,7 @@ public final class ModelChange
     
     private final Integer toIndex;
     
-    private final boolean insert;
-    
-    private ModelChange(ChangeType type, String path, JsonNode oldValue, JsonNode newValue, Integer fromIndex, Integer toIndex,
-            boolean insert)
+    private ModelChange(ChangeType type, String path, JsonNode oldValue, JsonNode newValue, Integer fromIndex, Integer toIndex)
     {
         this.type = type;
         this.path = path;
@@ -32,37 +29,31 @@ public final class ModelChange
         this.newValue = newValue;
         this.fromIndex = fromIndex;
         this.toIndex = toIndex;
-        this.insert = insert;
     }
     
     public static ModelChange add(String path, JsonNode newValue)
     {
-        return new ModelChange(ChangeType.ADD, path, null, newValue, null, null, false);
-    }
-    
-    public static ModelChange insert(String path, JsonNode newValue)
-    {
-        return new ModelChange(ChangeType.ADD, path, null, newValue, null, null, true);
+        return new ModelChange(ChangeType.ADD, path, null, newValue, null, null);
     }
     
     public static ModelChange remove(String path, JsonNode oldValue)
     {
-        return new ModelChange(ChangeType.REMOVE, path, oldValue, null, null, null, false);
+        return new ModelChange(ChangeType.REMOVE, path, oldValue, null, null, null);
     }
     
     public static ModelChange replace(String path, JsonNode oldValue, JsonNode newValue)
     {
-        return new ModelChange(ChangeType.REPLACE, path, oldValue, newValue, null, null, false);
+        return new ModelChange(ChangeType.REPLACE, path, oldValue, newValue, null, null);
     }
     
     public static ModelChange move(String path, Integer fromIndex, Integer toIndex)
     {
-        return new ModelChange(ChangeType.MOVE, path, null, null, fromIndex, toIndex, false);
+        return new ModelChange(ChangeType.MOVE, path, null, null, fromIndex, toIndex);
     }
     
     public static ModelChange sort(String path, JsonNode oldArraySnapshot, JsonNode newArraySnapshot)
     {
-        return new ModelChange(ChangeType.SORT, path, oldArraySnapshot, newArraySnapshot, null, null, false);
+        return new ModelChange(ChangeType.SORT, path, oldArraySnapshot, newArraySnapshot, null, null);
     }
     
     public ChangeType getType()
@@ -95,15 +86,10 @@ public final class ModelChange
         return toIndex;
     }
     
-    public boolean isInsert()
-    {
-        return insert;
-    }
-    
     @Override
     public String toString()
     {
         return "ModelChange{" + "type=" + type + ", path='" + path + '\'' + ", oldValue=" + oldValue + ", newValue=" + newValue
-                + ", fromIndex=" + fromIndex + ", toIndex=" + toIndex + ", insert=" + insert + '}';
+                + ", fromIndex=" + fromIndex + ", toIndex=" + toIndex + '}';
     }
 }
