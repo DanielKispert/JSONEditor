@@ -745,21 +745,43 @@ public class ModelImpl implements ReadableModel, WritableModelInternal
     }
 
     @Override
+    public void insertNode(String path, JsonNode content)
+    {
+        final String parentPath = PathHelper.getParentPath(path);
+        final int index = Integer.parseInt(PathHelper.getLastPathSegment(path));
+        final JsonNodeWithPath parent = getNodeForPath(parentPath);
+        if (content != null && parent != null && parent.isArray())
+        {
+            validateAgainstSubschema(path, content);
+            ((ArrayNode) parent.getNode()).insert(index, content);
+        }
+        else
+        {
+            setNode(path, content);
+        }
+    }
+
+    @Override
     public void setNode(String path, JsonNode content)
     {
         if (content != null && path != null && !path.isEmpty())
         {
-            final JsonSchema schema = getSubschemaForPath(path);
-            if (schema != null)
-            {
-                final List<String> errors = SchemaHelper.validateJsonWithSchema(content, schema);
-                if (!errors.isEmpty())
-                {
-                    throw new ModelValidationException(path, errors);
-                }
-            }
+            validateAgainstSubschema(path, content);
         }
         removeOrSetNode(path, content);
+    }
+
+    private void validateAgainstSubschema(String path, JsonNode content)
+    {
+        final JsonSchema schema = getSubschemaForPath(path);
+        if (schema != null)
+        {
+            final List<String> errors = SchemaHelper.validateJsonWithSchema(content, schema);
+            if (!errors.isEmpty())
+            {
+                throw new ModelValidationException(path, errors);
+            }
+        }
     }
 
     @Override

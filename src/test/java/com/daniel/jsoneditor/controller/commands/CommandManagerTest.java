@@ -17,6 +17,7 @@ import com.networknt.schema.SpecVersion;
 import org.junit.jupiter.api.Test;
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -80,6 +81,53 @@ public class CommandManagerTest
         assertEquals(1, arr.size());
     }
     
+    @Test
+    void testRemoveArrayElementUndoRedoRestoresOrder() throws Exception
+    {
+        final ModelImpl model = createModel();
+        final CommandManager mgr = new CommandManagerImpl(model);
+        final CommandFactory factory = model.getCommandFactory();
+        final ArrayNode arr = (ArrayNode) model.getNodeForPath("/arr").getNode();
+        arr.addObject().put("id", "first");
+        arr.addObject().put("id", "middle");
+        arr.addObject().put("id", "last");
+
+        mgr.executeCommand(factory.removeNodesCommand(List.of("/arr/1")));
+        mgr.undo();
+
+        assertEquals(3, arr.size());
+        assertEquals(List.of("first", "middle", "last"), ids(arr));
+
+        mgr.redo();
+        assertEquals(2, arr.size());
+        assertEquals(List.of("first", "last"), ids(arr));
+
+        mgr.undo();
+        mgr.executeCommand(factory.removeNodesCommand(List.of("/arr/0")));
+        mgr.undo();
+        assertEquals(3, arr.size());
+        assertEquals(List.of("first", "middle", "last"), ids(arr));
+
+        mgr.executeCommand(factory.removeNodesCommand(List.of("/arr/0", "/arr/1")));
+        mgr.undo();
+        assertEquals(3, arr.size());
+        assertEquals(List.of("first", "middle", "last"), ids(arr));
+
+        mgr.redo();
+        assertEquals(1, arr.size());
+        assertEquals(List.of("last"), ids(arr));
+    }
+
+    private List<String> ids(ArrayNode arr)
+    {
+        final List<String> ids = new ArrayList<>();
+        for (int i = 0; i < arr.size(); i++)
+        {
+            ids.add(arr.get(i).get("id").asText());
+        }
+        return ids;
+    }
+
     @Test
     void testUndoEmptyStack() throws Exception
     {
