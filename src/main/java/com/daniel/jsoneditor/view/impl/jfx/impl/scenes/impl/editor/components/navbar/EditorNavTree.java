@@ -10,6 +10,7 @@ import com.daniel.jsoneditor.controller.Controller;
 import com.daniel.jsoneditor.model.ReadableModel;
 import com.daniel.jsoneditor.model.json.JsonNodeWithPath;
 import com.daniel.jsoneditor.model.json.schema.paths.PathHelper;
+import com.daniel.jsoneditor.view.impl.jfx.dialogs.DeleteNodesConfirmation;
 import com.daniel.jsoneditor.view.impl.jfx.dialogs.ImportDialog;
 import com.daniel.jsoneditor.view.impl.jfx.impl.scenes.impl.editor.components.editorwindow.EditorWindowManager;
 import com.daniel.jsoneditor.view.impl.jfx.impl.scenes.impl.editor.components.tooltips.TooltipHelper;
@@ -115,6 +116,10 @@ public class EditorNavTree extends TreeView<JsonNodeWithPath> implements NavbarE
         {
             paste();
         }
+        else if (DeleteNodesConfirmation.DELETE_SHORTCUT.match(event))
+        {
+            deleteSelectedNode();
+        }
     }
     
     private void copy()
@@ -134,6 +139,15 @@ public class EditorNavTree extends TreeView<JsonNodeWithPath> implements NavbarE
             controller.pasteFromClipboardReplacingChild(selectedItem.getValue().getPath());
         }
     }
+
+    private void deleteSelectedNode()
+    {
+        final TreeItem<JsonNodeWithPath> selectedItem = getSelectionModel().getSelectedItem();
+        if (selectedItem != null)
+        {
+            DeleteNodesConfirmation.confirmAndDelete(controller, selectedItem.getValue().getPath());
+        }
+    }
     
     private ContextMenu makeContextMenu()
     {
@@ -144,7 +158,7 @@ public class EditorNavTree extends TreeView<JsonNodeWithPath> implements NavbarE
         MenuItem newWindowItem = new MenuItem("Open in new Window");
         MenuItem copyItem = new MenuItem("Copy");
         MenuItem pasteItem = new MenuItem("Paste");
-        MenuItem deleteItem = new MenuItem("Delete");
+        MenuItem deleteItem = new MenuItem("Delete (" + DeleteNodesConfirmation.DELETE_SHORTCUT.getDisplayText() + ")");
         MenuItem sortArray = new MenuItem("Sort");
         MenuItem importItem = new MenuItem("Import");
         MenuItem exportItem = new MenuItem("Export");

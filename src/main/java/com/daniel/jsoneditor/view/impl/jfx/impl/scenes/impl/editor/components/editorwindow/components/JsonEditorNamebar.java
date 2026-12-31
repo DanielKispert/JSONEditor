@@ -1,22 +1,20 @@
 package com.daniel.jsoneditor.view.impl.jfx.impl.scenes.impl.editor.components.editorwindow.components;
 
-import java.util.List;
-
 import com.daniel.jsoneditor.controller.Controller;
 import com.daniel.jsoneditor.model.ReadableModel;
 import com.daniel.jsoneditor.view.impl.jfx.buttons.ButtonHelper;
 import com.daniel.jsoneditor.view.impl.jfx.buttons.ShowUsagesButton;
 import com.daniel.jsoneditor.view.impl.jfx.buttons.WindowGitBlameToggleButton;
-import com.daniel.jsoneditor.view.impl.jfx.dialogs.AreYouSureDialog;
+import com.daniel.jsoneditor.view.impl.jfx.dialogs.DeleteNodesConfirmation;
 import com.daniel.jsoneditor.view.impl.jfx.impl.scenes.impl.editor.components.editorwindow.EditorWindowManager;
 import com.daniel.jsoneditor.view.impl.jfx.impl.scenes.impl.editor.components.editorwindow.JsonEditorEditorWindow;
 import com.daniel.jsoneditor.view.impl.jfx.impl.scenes.impl.editor.components.editorwindow.components.tableview.EditorTableView;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
-import javafx.scene.control.ButtonType;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
+import javafx.scene.control.Tooltip;
 
 import com.daniel.jsoneditor.model.json.JsonNodeWithPath;
 import javafx.scene.layout.HBox;
@@ -170,18 +168,10 @@ public class JsonEditorNamebar extends HBox
 
     private Button makeDeleteItemButton()
     {
-        Button deleteItemButton = new Button();
+        final Button deleteItemButton = new Button();
         ButtonHelper.setButtonImage(deleteItemButton, "/icons/material/darkmode/outline_delete_white_24dp.png");
-        deleteItemButton.setOnAction(actionEvent -> {
-            AreYouSureDialog dialog = new AreYouSureDialog("Delete Node", "Are you sure you want to delete this node?",
-                    "This will delete the node and all its children.");
-            dialog.showAndWait().ifPresent(response -> {
-                if (response == ButtonType.YES)
-                {
-                    controller.removeNodes(List.of(selectedPath));
-                }
-            });
-        });
+        deleteItemButton.setTooltip(new Tooltip("Delete (" + DeleteNodesConfirmation.DELETE_SHORTCUT.getDisplayText() + ")"));
+        deleteItemButton.setOnAction(actionEvent -> DeleteNodesConfirmation.confirmAndDelete(controller, selectedPath));
         return deleteItemButton;
     }
 }

@@ -9,9 +9,11 @@ import com.daniel.jsoneditor.model.commands.impl.*;
 import com.daniel.jsoneditor.model.impl.ModelImpl;
 import com.daniel.jsoneditor.model.impl.ModelFactory;
 import com.daniel.jsoneditor.model.json.JsonNodeWithPath;
+import com.daniel.jsoneditor.view.impl.jfx.dialogs.DeleteNodesConfirmation;
 import com.daniel.jsoneditor.view.impl.jfx.impl.scenes.impl.editor.components.editorwindow.EditorWindowManager;
 import com.daniel.jsoneditor.view.impl.jfx.impl.scenes.impl.editor.components.editorwindow.JsonEditorEditorWindow;
 import com.daniel.jsoneditor.view.impl.jfx.impl.scenes.impl.editor.components.editorwindow.components.tableview.impl.EditorTableViewImpl;
+import com.daniel.jsoneditor.view.impl.jfx.impl.scenes.impl.editor.components.navbar.EditorNavTree;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -20,7 +22,12 @@ import com.networknt.schema.JsonSchema;
 import com.networknt.schema.JsonSchemaFactory;
 import com.networknt.schema.SpecVersion;
 import javafx.collections.ObservableList;
+import javafx.event.Event;
+import javafx.scene.Node;
 import javafx.scene.Scene;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -29,6 +36,8 @@ import org.testfx.framework.junit5.Start;
 import org.testfx.util.WaitForAsyncUtils;
 
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -41,22 +50,29 @@ class ModelChangeUIIntegrationTest
     private ModelImpl model;
     private CommandManager commandManager;
     private EditorTableViewImpl tableView;
+    private EditorNavTree navTree;
+    private Controller testController;
 
     @Start
     void start(Stage stage)
     {
         model = createTestModel();
         commandManager = new CommandManagerImpl(model);
-        final Controller mockController = mock(Controller.class);
+        testController = mock(Controller.class);
         final SettingsController mockSettings = mock(SettingsController.class);
-        when(mockController.getSettingsController()).thenReturn(mockSettings);
+        when(testController.getSettingsController()).thenReturn(mockSettings);
         when(mockSettings.hideEmptyColumns()).thenReturn(false);
+        doAnswer(invocation -> {
+            commandManager.executeCommand(new RemoveNodesCommand(model, invocation.getArgument(0)));
+            return null;
+        }).when(testController).removeNodes(anyList());
         final EditorWindowManager mockManager = mock(EditorWindowManager.class);
         final JsonEditorEditorWindow mockWindow = mock(JsonEditorEditorWindow.class);
 
-        tableView = new EditorTableViewImpl(mockManager, mockWindow, model, mockController);
+        tableView = new EditorTableViewImpl(mockManager, mockWindow, model, testController);
+        navTree = new EditorNavTree(null, model, testController, mockManager, stage);
 
-        final Scene scene = new Scene(tableView, 800, 600);
+        final Scene scene = new Scene(new VBox(tableView, navTree), 800, 600);
         stage.setScene(scene);
         stage.show();
     }
@@ -93,7 +109,7 @@ class ModelChangeUIIntegrationTest
     }
 
     @Test
-    void shouldUpdateTableWhenItemRemoved()
+    void ctrlDDeletionCanBeConfirmedUndoneDeclinedAndCannotDeleteRoot()
     {
         resetToInitialState();
 
@@ -103,17 +119,52 @@ class ModelChangeUIIntegrationTest
         final int initialSize = tableView.getItems().size();
         assertTrue(initialSize > 0);
 
-        // capture the last item's path before removal to verify total count
-        final String lastPath = "/items/" + (initialSize - 1);
+        final JsonNode originalItem = model.getNodeForPath("/items/0").getNode().deepCopy();
+        final JsonNode originalRoot = model.getRootJson().deepCopy();
+        final AtomicInteger confirmationCount = new AtomicInteger();
+        final AtomicBoolean confirmationAnswer = new AtomicBoolean(true);
+        DeleteNodesConfirmation.setConfirmationForTesting(() -> {
+            confirmationCount.incrementAndGet();
+            return confirmationAnswer.get();
+        });
+        try
+        {
+            pressDelete(tableView, () -> tableView.getSelectionModel().select(0));
 
-        commandManager.executeCommand(new RemoveNodesCommand(model, List.of("/items/0")));
+            assertEquals(initialSize - 1, ((ArrayNode) model.getRootJson().get("items")).size());
+            assertTrue(model.getNodeForPath("/items/0").getNode().isObject());
+            assertEquals("Item 1", model.getNodeForPath("/items/0/name").getNode().asText());
+            assertEquals(10, model.getNodeForPath("/items/0/value").getNode().asInt());
+            WaitForAsyncUtils.asyncFx(() -> tableView.handleItemRemoved("/items/0"));
+            WaitForAsyncUtils.waitForFxEvents();
+            assertEquals(initialSize - 1, tableView.getItems().size());
+            assertFalse(tableView.getCurrentlyDisplayedPaths().contains("/items/" + (initialSize - 1)));
 
-        WaitForAsyncUtils.asyncFx(() -> tableView.handleItemRemoved("/items/0"));
-        WaitForAsyncUtils.waitForFxEvents();
+            commandManager.undo();
+            assertEquals(originalItem, model.getNodeForPath("/items/0").getNode());
+            assertEquals(initialSize, ((ArrayNode) model.getRootJson().get("items")).size());
+            assertEquals(1, confirmationCount.get());
 
-        assertEquals(initialSize - 1, tableView.getItems().size());
-        // the last path no longer exists after removal (array shrinks by 1)
-        assertFalse(tableView.getCurrentlyDisplayedPaths().contains(lastPath));
+            confirmationAnswer.set(false);
+            confirmationCount.set(0);
+            pressDelete(tableView, () -> tableView.getSelectionModel().select(0));
+            assertEquals(originalItem, model.getNodeForPath("/items/0").getNode());
+            assertEquals(1, confirmationCount.get());
+
+            confirmationAnswer.set(true);
+            confirmationCount.set(0);
+            pressDelete(navTree, () -> {
+                navTree.getSelectionModel().clearSelection();
+                navTree.getSelectionModel().select(navTree.getRoot());
+            });
+            assertEquals(originalRoot, model.getRootJson());
+            assertEquals(0, confirmationCount.get());
+            assertEquals(initialSize, ((ArrayNode) model.getRootJson().get("items")).size());
+        }
+        finally
+        {
+            DeleteNodesConfirmation.setConfirmationForTesting(null);
+        }
     }
 
     @Test
@@ -291,6 +342,19 @@ class ModelChangeUIIntegrationTest
         WaitForAsyncUtils.waitForFxEvents();
 
         assertEquals(3, tableView.getCurrentlyDisplayedPaths().size());
+    }
+
+    private void pressDelete(Node target, Runnable select)
+    {
+        final boolean isMac = System.getProperty("os.name").toLowerCase().contains("mac");
+        final KeyEvent deleteEvent = new KeyEvent(KeyEvent.KEY_PRESSED, "d", "d", KeyCode.D,
+                false, !isMac, false, isMac);
+        WaitForAsyncUtils.asyncFx(() -> {
+            select.run();
+            target.requestFocus();
+            Event.fireEvent(target, deleteEvent);
+        });
+        WaitForAsyncUtils.waitForFxEvents();
     }
 
     private ModelImpl createTestModel()

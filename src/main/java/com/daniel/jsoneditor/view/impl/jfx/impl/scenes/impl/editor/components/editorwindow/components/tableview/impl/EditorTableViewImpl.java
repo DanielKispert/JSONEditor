@@ -8,6 +8,7 @@ import com.daniel.jsoneditor.model.ReadableModel;
 import com.daniel.jsoneditor.model.changes.ModelChange;
 import com.daniel.jsoneditor.model.json.JsonNodeWithPath;
 import com.daniel.jsoneditor.model.json.schema.paths.PathHelper;
+import com.daniel.jsoneditor.view.impl.jfx.dialogs.DeleteNodesConfirmation;
 import com.daniel.jsoneditor.view.impl.jfx.impl.scenes.impl.editor.components.editorwindow.EditorWindowManager;
 import com.daniel.jsoneditor.view.impl.jfx.impl.scenes.impl.editor.components.editorwindow.JsonEditorEditorWindow;
 import com.daniel.jsoneditor.view.impl.jfx.impl.scenes.impl.editor.components.editorwindow.components.tableview.EditorTableView;
@@ -95,6 +96,10 @@ public class EditorTableViewImpl extends EditorTableView
             {
                 paste();
             }
+            else if (DeleteNodesConfirmation.DELETE_SHORTCUT.match(event))
+            {
+                deleteSelectedRow();
+            }
         }
     }
     
@@ -114,6 +119,15 @@ public class EditorTableViewImpl extends EditorTableView
         else
         {
             controller.pasteFromClipboardIntoParent(parentPath);
+        }
+    }
+
+    private void deleteSelectedRow()
+    {
+        final JsonNodeWithPath selectedItem = getSelectionModel().getSelectedItem();
+        if (selectedItem != null)
+        {
+            DeleteNodesConfirmation.confirmAndDelete(controller, selectedItem.getPath());
         }
     }
     
